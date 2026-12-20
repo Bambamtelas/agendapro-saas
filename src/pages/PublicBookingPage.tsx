@@ -48,6 +48,8 @@ export const PublicBookingPage: React.FC = () => {
         p_customer_phone: phone,
       });
       if (rpcErr) throw rpcErr;
+      // Trigger immediate WhatsApp queue processing
+      supabase.functions.invoke('process-whatsapp-queue').catch(() => {});
       setConfirmed(true);
     } catch (err: any) {
       setError(err.message || 'Erro ao realizar agendamento.');

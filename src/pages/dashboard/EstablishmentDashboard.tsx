@@ -125,6 +125,7 @@ export const EstablishmentDashboard: React.FC = () => {
       alert(error.message);
       return;
     }
+    supabase.functions.invoke('process-whatsapp-queue').catch(() => {});
     setShowApptModal(false);
     loadData();
   };
