@@ -35,6 +35,10 @@ export const EstablishmentDashboard: React.FC = () => {
 
   const [crmFilter, setCrmFilter] = useState('all');
   const [crmSearch, setCrmSearch] = useState('');
+  const [selectedCustomerIds, setSelectedCustomerIds] = useState<string[]>([]);
+  const [rescheduleAppt, setRescheduleAppt] = useState<Appointment | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('09:00');
 
   const loadData = useCallback(async () => {
     if (!company) return;
@@ -156,6 +160,39 @@ export const EstablishmentDashboard: React.FC = () => {
     } else {
       alert(type === 'confirmation' ? 'Confirmação enviada no WhatsApp!' : 'Lembrete enviado no WhatsApp!');
     }
+  };
+
+  const handleBulkCancelCustomers = async () => {
+    if (selectedCustomerIds.length === 0) return;
+    if (!confirm(`Deseja desmarcar os agendamentos ativos de ${selectedCustomerIds.length} cliente(s) selecionado(s)?`)) return;
+    await supabase
+      .from('appointments')
+      .update({ status: 'cancelled', updated_at: new Date().toISOString() })
+      .in('customer_id', selectedCustomerIds)
+      .in('status', ['pending', 'confirmed']);
+    setSelectedCustomerIds([]);
+    loadData();
+    alert('Agendamentos desmarcados com sucesso!');
+  };
+
+  const handleRescheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleAppt) return;
+    const newStart = new Date(`${rescheduleDate}T${rescheduleTime}:00`);
+    const durationMs = new Date(rescheduleAppt.end_at).getTime() - new Date(rescheduleAppt.start_at).getTime();
+    const newEnd = new Date(newStart.getTime() + durationMs);
+    await supabase
+      .from('appointments')
+      .update({
+        start_at: newStart.toISOString(),
+        end_at: newEnd.toISOString(),
+        status: 'confirmed',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', rescheduleAppt.id);
+    setRescheduleAppt(null);
+    loadData();
+    alert('Agendamento reagendado!');
   };
 
   const exportCSV = () => {
@@ -379,10 +416,90 @@ export const EstablishmentDashboard: React.FC = () => {
             </div>
           )}
 
-          {(tab === 'customers' || tab === 'crm') && (
+          {tab === 'customers' && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3 justify-between sm:items-center">
+                <h2 className="text-lg font-bold text-slate-900">Clientes</h2>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedCustomerIds(
+                        selectedCustomerIds.length === customers.length ? [] : customers.map((c) => c.id)
+                      )
+                    }
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    {selectedCustomerIds.length === customers.length && customers.length > 0 ? 'Desmarcar Todos' : 'Selecionar Todos'}
+                  </button>
+                  {selectedCustomerIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleBulkCancelCustomers}
+                      className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold hover:bg-red-700 cursor-pointer"
+                    >
+                      Desmarcar Selecionados ({selectedCustomerIds.length})
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {customers.map((c) => {
+                  const nextAppt = appointments.find(
+                    (a) => a.customer_id === c.id && (a.status === 'confirmed' || a.status === 'pending')
+                  );
+                  const isSelected = selectedCustomerIds.includes(c.id);
+                  return (
+                    <div
+                      key={c.id}
+                      className={`p-4 rounded-xl border space-y-2 transition ${
+                        isSelected ? 'border-violet-600 bg-violet-50/40' : 'border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-slate-900">{c.name}</div>
+                          <div className="text-xs text-slate-500">{c.phone}</div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={(e) => {
+                            if (e.target.checked) setSelectedCustomerIds([...selectedCustomerIds, c.id]);
+                            else setSelectedCustomerIds(selectedCustomerIds.filter((id) => id !== c.id));
+                          }}
+                          className="w-4 h-4 accent-violet-600 cursor-pointer"
+                        />
+                      </div>
+                      {nextAppt && (
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-slate-500">
+                            Próx: {new Date(nextAppt.start_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRescheduleAppt(nextAppt);
+                              setRescheduleDate(new Date(nextAppt.start_at).toISOString().split('T')[0]);
+                              setRescheduleTime(new Date(nextAppt.start_at).toTimeString().slice(0, 5));
+                            }}
+                            className="text-xs font-semibold text-violet-600 hover:underline cursor-pointer"
+                          >
+                            Reagendar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {tab === 'crm' && (
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex flex-col sm:flex-row gap-3 justify-between">
-                <h2 className="text-lg font-bold text-slate-900">CRM & Clientes</h2>
+                <h2 className="text-lg font-bold text-slate-900">CRM</h2>
                 <div className="flex gap-2">
                   <input
                     type="text"
@@ -510,6 +627,22 @@ export const EstablishmentDashboard: React.FC = () => {
       </nav>
 
       {/* Modals */}
+      {rescheduleAppt && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <form onSubmit={handleRescheduleSubmit} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex justify-between items-center">
+              <h3 className="font-bold">Reagendar — {rescheduleAppt.customers?.name}</h3>
+              <button type="button" onClick={() => setRescheduleAppt(null)}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <input required type="date" value={rescheduleDate} onChange={(e) => setRescheduleDate(e.target.value)} className="px-3 py-2 rounded-xl border text-sm" />
+              <input required type="time" value={rescheduleTime} onChange={(e) => setRescheduleTime(e.target.value)} className="px-3 py-2 rounded-xl border text-sm" />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm cursor-pointer">Salvar Novo Horário</button>
+          </form>
+        </div>
+      )}
+
       {showServiceModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <form onSubmit={handleCreateService} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
