@@ -142,10 +142,10 @@ export const PublicBookingPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-8 px-4">
-      <div className="max-w-2xl mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="min-h-screen bg-slate-50 py-4 sm:py-8 px-3 sm:px-4">
+      <div className="max-w-2xl mx-auto bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         <div
-          className="p-6 sm:p-8 text-white relative bg-cover bg-center"
+          className="p-5 sm:p-8 text-white relative bg-cover bg-center"
           style={{
             backgroundColor: data.company.primary_color || '#7C3AED',
             backgroundImage: data.company.cover_url
@@ -155,16 +155,16 @@ export const PublicBookingPage: React.FC = () => {
         >
           <div className="flex items-center gap-4">
             {data.company.logo_url && (
-              <img src={data.company.logo_url} alt={data.company.name} className="w-14 h-14 rounded-2xl object-cover bg-white p-0.5 shadow" />
+              <img src={data.company.logo_url} alt={data.company.name} className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover bg-white p-0.5 shadow shrink-0" />
             )}
-            <div>
-              <h1 className="text-2xl font-bold">{data.company.name}</h1>
-              <p className="text-white/85 text-sm mt-0.5">{data.company.business_type} • Agendamento Online</p>
+            <div className="min-w-0 flex-1">
+              <h1 className="text-xl sm:text-2xl font-bold break-words">{data.company.name}</h1>
+              <p className="text-white/85 text-xs sm:text-sm mt-0.5 break-words">{data.company.business_type} • Agendamento Online</p>
             </div>
           </div>
         </div>
 
-        <form onSubmit={handleConfirm} className="p-6 sm:p-8 space-y-6">
+        <form onSubmit={handleConfirm} className="p-4 sm:p-8 space-y-6">
           {error && (
             <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>
           )}

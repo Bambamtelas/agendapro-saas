@@ -23,6 +23,28 @@ export const EstablishmentDashboard: React.FC = () => {
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [waStatus, setWaStatus] = useState<string>('disconnected');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [isStandalone, setIsStandalone] = useState(false);
+
+  useEffect(() => {
+    setIsStandalone(window.matchMedia('(display-mode: standalone)').matches);
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      setDeferredPrompt(null);
+    } else {
+      alert('Para instalar o aplicativo no celular:\n\n• Android (Chrome): toque no menu (⋮) e selecione "Instalar aplicativo" ou "Adicionar à tela inicial".\n• iPhone (Safari): toque no ícone de Compartilhar e selecione "Adicionar à Tela de Início".');
+    }
+  };
 
   // Modals
   const [showServiceModal, setShowServiceModal] = useState(false);
@@ -249,12 +271,12 @@ export const EstablishmentDashboard: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row pb-16 md:pb-0">
+    <div className="min-h-screen bg-gradient-to-br from-violet-100/80 via-indigo-50 to-fuchsia-100/70 flex flex-col md:flex-row pb-24 md:pb-0">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex w-64 bg-white border-r border-slate-200 flex-col shrink-0">
-        <div className="p-5 border-b border-slate-100">
-          <div className="font-bold text-lg text-slate-900 truncate">{company?.name}</div>
-          <div className="text-xs text-slate-500">{company?.business_type}</div>
+      <aside className="hidden md:flex w-64 bg-white/85 backdrop-blur-md border-r border-violet-200/70 flex-col shrink-0 shadow-sm">
+        <div className="p-5 bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white">
+          <div className="font-bold text-lg truncate">{company?.name}</div>
+          <div className="text-xs text-violet-100">{company?.business_type}</div>
         </div>
 
         <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
@@ -267,7 +289,7 @@ export const EstablishmentDashboard: React.FC = () => {
                 onClick={() => setTab(item.id)}
                 className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-violet-600 text-white font-semibold shadow-sm shadow-violet-200'
+                    ? 'bg-gradient-to-r from-violet-600 to-indigo-600 text-white font-semibold shadow-md shadow-violet-200'
                     : 'bg-slate-50 text-slate-700 hover:bg-violet-50 hover:text-violet-700 border border-slate-100'
                 }`}
               >
@@ -300,9 +322,9 @@ export const EstablishmentDashboard: React.FC = () => {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar with Trial Counter */}
-        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="md:hidden font-bold text-slate-900">{company?.name}</span>
+        <header className="bg-white/80 backdrop-blur-md border-b border-violet-200/70 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-wrap">
+            <span className="md:hidden font-bold text-slate-900 break-words">{company?.name}</span>
             {license?.status === 'trial' && (
               <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ${
                 isTrialNearEnd ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-violet-50 text-violet-700 border border-violet-200'
@@ -319,7 +341,25 @@ export const EstablishmentDashboard: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {!isStandalone && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Instalar App</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={signOut}
+              className="md:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Sair</span>
+            </button>
             <button
               onClick={() => {
                 navigator.clipboard.writeText(bookingUrl);
@@ -348,39 +388,59 @@ export const EstablishmentDashboard: React.FC = () => {
             <div className="space-y-6">
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { label: 'Agendamentos Hoje', value: todayAppts.length },
-                  { label: 'Clientes Cadastrados', value: customers.length },
-                  { label: 'Atendimentos Concluídos', value: completedAppts.length },
-                  { label: 'Faturamento Concluído', value: `R$ ${totalRevenue.toFixed(2).replace('.', ',')}` },
+                  {
+                    label: 'Agendamentos Hoje',
+                    value: todayAppts.length,
+                    cardClass: 'bg-gradient-to-br from-violet-50 to-white border-violet-200',
+                    valueClass: 'text-violet-700',
+                  },
+                  {
+                    label: 'Clientes Cadastrados',
+                    value: customers.length,
+                    cardClass: 'bg-gradient-to-br from-sky-50 to-white border-sky-200',
+                    valueClass: 'text-sky-700',
+                  },
+                  {
+                    label: 'Atendimentos Concluídos',
+                    value: completedAppts.length,
+                    cardClass: 'bg-gradient-to-br from-emerald-50 to-white border-emerald-200',
+                    valueClass: 'text-emerald-700',
+                  },
+                  {
+                    label: 'Faturamento Concluído',
+                    value: `R$ ${totalRevenue.toFixed(2).replace('.', ',')}`,
+                    cardClass: 'bg-gradient-to-br from-amber-50 to-white border-amber-200',
+                    valueClass: 'text-amber-700',
+                  },
                 ].map((k) => (
-                  <div key={k.label} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-                    <div className="text-xs font-medium text-slate-500 mb-1">{k.label}</div>
-                    <div className="text-2xl font-bold text-slate-900">{k.value}</div>
+                  <div key={k.label} className={`p-5 rounded-2xl border shadow-sm ${k.cardClass}`}>
+                    <div className="text-xs font-semibold text-slate-600 mb-1">{k.label}</div>
+                    <div className={`text-2xl font-bold ${k.valueClass}`}>{k.value}</div>
                   </div>
                 ))}
               </div>
 
-              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
+              <div className="bg-white p-6 rounded-2xl border border-violet-100 shadow-sm">
+                <div className="flex items-center justify-between mb-4 gap-2 flex-wrap">
                   <h3 className="font-bold text-slate-900">Próximos Agendamentos</h3>
                   <button
                     onClick={() => setShowApptModal(true)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-xs font-semibold hover:opacity-95 shadow-sm shadow-violet-200 cursor-pointer"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Novo Agendamento</span>
                   </button>
                 </div>
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {appointments.slice(0, 6).map((a) => (
-                    <div key={a.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-sm">
-                      <div>
-                        <div className="font-semibold text-slate-900">{a.customers?.name} — {a.services?.name}</div>
+                    <div key={a.id} className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-gradient-to-r from-violet-50/70 to-white border border-violet-100 border-l-4 border-l-violet-500 text-sm hover:shadow-sm transition">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 break-words">{a.customers?.name} — {a.services?.name}</div>
                         <div className="text-xs text-slate-500">
                           {new Date(a.start_at).toLocaleString('pt-BR')} • Profissional: {a.professionals?.name}
                         </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-700">
+                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 shrink-0">
                         {a.status}
                       </span>
                     </div>
@@ -693,7 +753,9 @@ export const EstablishmentDashboard: React.FC = () => {
                   {companyForm.logo_url && <img src={companyForm.logo_url} alt="Logo" className="mt-2 h-12 rounded-lg object-cover" />}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Imagem de Capa (Celular/PC)</label>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    Imagem de Capa <span className="text-slate-400 font-normal">(Recomendado: 1200x400 px • 3:1)</span>
+                  </label>
                   <input
                     type="file"
                     accept="image/*"
@@ -708,7 +770,7 @@ export const EstablishmentDashboard: React.FC = () => {
                     }}
                     className="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-violet-50 file:text-violet-700 file:font-semibold cursor-pointer"
                   />
-                  {companyForm.cover_url && <img src={companyForm.cover_url} alt="Capa" className="mt-2 h-12 w-full rounded-lg object-cover" />}
+                  {companyForm.cover_url && <img src={companyForm.cover_url} alt="Capa" className="mt-2 aspect-[3/1] w-full rounded-xl object-cover border border-slate-200" />}
                 </div>
               </div>
               <div>
@@ -724,7 +786,7 @@ export const EstablishmentDashboard: React.FC = () => {
       </div>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 z-40">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white/90 backdrop-blur-md border-t border-violet-200/70 flex justify-around items-center py-2.5 px-1 z-40">
         {[
           { id: 'overview', label: 'Início', icon: LayoutDashboard },
           { id: 'appointments', label: 'Agenda', icon: Calendar },
