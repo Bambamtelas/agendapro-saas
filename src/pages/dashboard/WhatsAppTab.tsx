@@ -52,7 +52,14 @@ export const WhatsAppTab: React.FC = () => {
       const { data, error: fnErr } = await supabase.functions.invoke('whatsapp-manager', {
         body: { action, company_id: company.id },
       });
-      if (fnErr) throw fnErr;
+      if (fnErr) {
+        let msg = fnErr.message;
+        try {
+          const body = await (fnErr as any).context?.json();
+          if (body?.error) msg = body.error;
+        } catch {}
+        throw new Error(msg);
+      }
       if (data?.error) throw new Error(data.error);
       await loadData();
     } catch (err: any) {
