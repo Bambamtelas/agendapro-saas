@@ -139,11 +139,11 @@ export const AuthPage: React.FC = () => {
       {/* Right Auth Form */}
       <div className="lg:w-1/2 flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
-          <div className="flex justify-center mb-5">
+          <div className="flex justify-center mb-6">
             <img
               src="/logo.png"
               alt={platformConfig.app_name}
-              className="h-20 w-auto object-contain"
+              className="h-32 sm:h-36 w-auto object-contain"
             />
           </div>
           <div className="flex rounded-xl bg-slate-100 p-1 mb-6">
