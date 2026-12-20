@@ -12,7 +12,8 @@ export const PublicBookingPage: React.FC = () => {
   const [selectedService, setSelectedService] = useState<any>(null);
   const [selectedProf, setSelectedProf] = useState<any>(null);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [time, setTime] = useState('09:00');
+  const [time, setTime] = useState('');
+  const [busyIntervals, setBusyIntervals] = useState<{ start: number; end: number }[]>([]);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -31,6 +32,46 @@ export const PublicBookingPage: React.FC = () => {
         setLoading(false);
       });
   }, [slug]);
+
+  useEffect(() => {
+    if (!data?.company?.id || !selectedProf?.id || !date) return;
+    const dayStart = new Date(`${date}T00:00:00`).toISOString();
+    const dayEnd = new Date(`${date}T23:59:59`).toISOString();
+    supabase
+      .from('appointments')
+      .select('start_at, end_at')
+      .eq('professional_id', selectedProf.id)
+      .in('status', ['pending', 'confirmed'])
+      .gte('start_at', dayStart)
+      .lte('start_at', dayEnd)
+      .then(({ data: appts }) => {
+        setBusyIntervals(
+          (appts || []).map((a) => ({
+            start: new Date(a.start_at).getTime(),
+            end: new Date(a.end_at).getTime(),
+          }))
+        );
+        setTime('');
+      });
+  }, [data?.company?.id, selectedProf?.id, date]);
+
+  const availableSlots = React.useMemo(() => {
+    if (!selectedService || !selectedProf || !date) return [];
+    const durationMs = (Number(selectedService.duration_minutes || 30) + Number(selectedService.buffer_minutes || 0)) * 60000;
+    const slots: string[] = [];
+    for (let h = 8; h <= 19; h++) {
+      for (const m of [0, 30]) {
+        const hh = String(h).padStart(2, '0');
+        const mm = String(m).padStart(2, '0');
+        const slotStart = new Date(`${date}T${hh}:${mm}:00`).getTime();
+        const slotEnd = slotStart + durationMs;
+        if (slotStart <= Date.now()) continue;
+        const isBusy = busyIntervals.some((b) => slotStart < b.end && slotEnd > b.start);
+        if (!isBusy) slots.push(`${hh}:${mm}`);
+      }
+    }
+    return slots;
+  }, [selectedService, selectedProf, date, busyIntervals]);
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,7 +203,7 @@ export const PublicBookingPage: React.FC = () => {
           </div>
 
           {/* 3. Data e Horário */}
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="space-y-4">
             <div>
               <label className="flex items-center gap-2 text-sm font-bold text-slate-900 mb-2">
                 <Calendar className="w-4 h-4 text-violet-600" />
@@ -180,15 +221,30 @@ export const PublicBookingPage: React.FC = () => {
             <div>
               <label className="flex items-center gap-2 text-sm font-bold text-slate-900 mb-2">
                 <Clock className="w-4 h-4 text-violet-600" />
-                <span>4. Horário</span>
+                <span>4. Horários Disponíveis</span>
               </label>
-              <input
-                type="time"
-                required
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-              />
+              {!selectedService || !selectedProf ? (
+                <p className="text-xs text-slate-500">Selecione o serviço e o profissional para ver os horários livres.</p>
+              ) : availableSlots.length === 0 ? (
+                <p className="text-xs text-red-600 font-medium">Nenhum horário disponível nesta data. Escolha outro dia.</p>
+              ) : (
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                  {availableSlots.map((slot) => (
+                    <button
+                      type="button"
+                      key={slot}
+                      onClick={() => setTime(slot)}
+                      className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        time === slot
+                          ? 'bg-violet-600 text-white border-violet-600'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-violet-400'
+                      }`}
+                    >
+                      {slot}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
@@ -220,7 +276,7 @@ export const PublicBookingPage: React.FC = () => {
 
           <button
             type="submit"
-            disabled={submitting || !selectedService || !selectedProf}
+            disabled={submitting || !selectedService || !selectedProf || !time}
             className="w-full py-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-sm disabled:opacity-50 cursor-pointer"
           >
             {submitting ? 'Confirmando...' : 'Confirmar Agendamento'}
