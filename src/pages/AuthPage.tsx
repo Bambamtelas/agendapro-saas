@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Calendar, CheckCircle2, Clock, ShieldCheck, Sparkles, ArrowRight, Loader2 } from 'lucide-react';
+import { CheckCircle2, Clock, ShieldCheck, Sparkles, ArrowRight, Loader2 } from 'lucide-react';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { useAuth } from '../contexts/AuthContext';
 
