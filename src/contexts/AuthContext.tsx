@@ -102,8 +102,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshAuthData = useCallback(async () => {
     await loadPlatformAndServerTime();
-    if (user) await loadUserData(user);
-  }, [loadPlatformAndServerTime, loadUserData, user]);
+    const { data: { user: freshUser } } = await supabase.auth.getUser();
+    if (freshUser) await loadUserData(freshUser);
+  }, [loadPlatformAndServerTime, loadUserData]);
 
   useEffect(() => {
     loadPlatformAndServerTime();
