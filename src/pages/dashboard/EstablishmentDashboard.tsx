@@ -20,6 +20,7 @@ export const EstablishmentDashboard: React.FC = () => {
   const [professionals, setProfessionals] = useState<Professional[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [waStatus, setWaStatus] = useState<string>('disconnected');
   const [copiedLink, setCopiedLink] = useState(false);
 
   // Modals
@@ -37,7 +38,7 @@ export const EstablishmentDashboard: React.FC = () => {
 
   const loadData = useCallback(async () => {
     if (!company) return;
-    const [{ data: svcs }, { data: profs }, { data: custs }, { data: appts }] = await Promise.all([
+    const [{ data: svcs }, { data: profs }, { data: custs }, { data: appts }, { data: waSess }] = await Promise.all([
       supabase.from('services').select('*').eq('company_id', company.id).order('name'),
       supabase.from('professionals').select('*').eq('company_id', company.id).order('name'),
       supabase.from('customers').select('*').eq('company_id', company.id).order('created_at', { ascending: false }),
@@ -46,11 +47,13 @@ export const EstablishmentDashboard: React.FC = () => {
         .select('*, customers(*), professionals(*), services(*)')
         .eq('company_id', company.id)
         .order('start_at', { ascending: false }),
+      supabase.from('whatsapp_sessions').select('status').eq('company_id', company.id).maybeSingle(),
     ]);
     setServices((svcs as Service[]) || []);
     setProfessionals((profs as Professional[]) || []);
     setCustomers((custs as Customer[]) || []);
     setAppointments((appts as Appointment[]) || []);
+    setWaStatus(waSess?.status || 'disconnected');
   }, [company]);
 
   useEffect(() => {
@@ -188,7 +191,18 @@ export const EstablishmentDashboard: React.FC = () => {
                 }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-violet-600'}`} />
-                <span>{item.label}</span>
+                <span className="flex-1 text-left">{item.label}</span>
+                {item.id === 'whatsapp' && (
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                      waStatus === 'connected'
+                        ? 'bg-emerald-400 animate-pulse-soft'
+                        : waStatus === 'connecting'
+                        ? 'bg-amber-400 animate-pulse'
+                        : 'bg-red-500'
+                    }`}
+                  />
+                )}
               </button>
             );
           })}
