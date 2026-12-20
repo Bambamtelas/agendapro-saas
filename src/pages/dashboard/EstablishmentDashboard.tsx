@@ -145,8 +145,8 @@ export const EstablishmentDashboard: React.FC = () => {
     const horaStr = dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     const msg =
       type === 'confirmation'
-        ? `Olá ${a.customers.name}! Seu agendamento de *${a.services?.name}* com *${a.professionals?.name}* em *${company.name}* foi confirmado para o dia *${dataStr}* às *${horaStr}*.`
-        : `Olá ${a.customers.name}! Lembrando do seu agendamento em *${company.name}* no dia *${dataStr}* às *${horaStr}* para *${a.services?.name}* com *${a.professionals?.name}*.`;
+        ? `✅ *Agendamento Confirmado!*\n\nOlá *${a.customers.name}*! 😊\nSeu horário foi reservado com sucesso:\n\n🏢 *Estabelecimento:* ${company.name}\n✨ *Serviço:* ${a.services?.name}\n👤 *Profissional:* ${a.professionals?.name}\n📅 *Data:* ${dataStr}\n⏰ *Horário:* ${horaStr}\n\nQualquer dúvida, estamos à disposição!`
+        : `🔔 *Lembrete de Agendamento*\n\nOlá *${a.customers.name}*! 😊\nPassando para lembrar do seu horário:\n\n🏢 *Estabelecimento:* ${company.name}\n✨ *Serviço:* ${a.services?.name}\n👤 *Profissional:* ${a.professionals?.name}\n📅 *Data:* ${dataStr}\n⏰ *Horário:* ${horaStr}\n\nEsperamos você! 💜`;
 
     const { data, error } = await supabase.functions.invoke('whatsapp-manager', {
       body: { action: 'send', company_id: company.id, phone: a.customers.phone, message: msg },
