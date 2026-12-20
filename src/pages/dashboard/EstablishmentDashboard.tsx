@@ -1,0 +1,519 @@
+import React, { useEffect, useState, useCallback } from 'react';
+import {
+  BarChart3, Calendar, Clock, Copy, ExternalLink, LayoutDashboard, LogOut,
+  MessageSquare, Plus, Scissors, Settings, Users, UserCheck, Download, Check, X, AlertTriangle
+} from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
+import { WhatsAppTab } from './WhatsAppTab';
+import type { Appointment, Customer, Professional, Service } from '../../types/database';
+
+type TabId =
+  | 'overview' | 'agenda' | 'appointments' | 'customers' | 'crm'
+  | 'services' | 'professionals' | 'whatsapp' | 'reports' | 'settings';
+
+export const EstablishmentDashboard: React.FC = () => {
+  const { company, license, isTrialNearEnd, trialRemainingFormatted, signOut, refreshAuthData } = useAuth();
+  const [tab, setTab] = useState<TabId>('overview');
+
+  const [services, setServices] = useState<Service[]>([]);
+  const [professionals, setProfessionals] = useState<Professional[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Modals
+  const [showServiceModal, setShowServiceModal] = useState(false);
+  const [svcForm, setSvcForm] = useState({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0' });
+
+  const [showProfModal, setShowProfModal] = useState(false);
+  const [profForm, setProfForm] = useState({ name: '', phone: '', whatsapp: '', email: '', specialty: '' });
+
+  const [showApptModal, setShowApptModal] = useState(false);
+  const [apptForm, setApptForm] = useState({ customer_name: '', customer_phone: '', service_id: '', professional_id: '', date: '', time: '09:00' });
+
+  const [crmFilter, setCrmFilter] = useState('all');
+  const [crmSearch, setCrmSearch] = useState('');
+
+  const loadData = useCallback(async () => {
+    if (!company) return;
+    const [{ data: svcs }, { data: profs }, { data: custs }, { data: appts }] = await Promise.all([
+      supabase.from('services').select('*').eq('company_id', company.id).order('name'),
+      supabase.from('professionals').select('*').eq('company_id', company.id).order('name'),
+      supabase.from('customers').select('*').eq('company_id', company.id).order('created_at', { ascending: false }),
+      supabase
+        .from('appointments')
+        .select('*, customers(*), professionals(*), services(*)')
+        .eq('company_id', company.id)
+        .order('start_at', { ascending: false }),
+    ]);
+    setServices((svcs as Service[]) || []);
+    setProfessionals((profs as Professional[]) || []);
+    setCustomers((custs as Customer[]) || []);
+    setAppointments((appts as Appointment[]) || []);
+  }, [company]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  const handleCreateService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!company) return;
+    await supabase.from('services').insert({
+      company_id: company.id,
+      name: svcForm.name,
+      description: svcForm.description,
+      price: Number(svcForm.price || 0),
+      duration_minutes: Number(svcForm.duration_minutes || 30),
+      buffer_minutes: Number(svcForm.buffer_minutes || 0),
+    });
+    setShowServiceModal(false);
+    setSvcForm({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0' });
+    loadData();
+  };
+
+  const handleCreateProfessional = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!company) return;
+    const { data: prof } = await supabase
+      .from('professionals')
+      .insert({
+        company_id: company.id,
+        name: profForm.name,
+        phone: profForm.phone,
+        whatsapp: profForm.whatsapp || profForm.phone,
+        email: profForm.email,
+        specialty: profForm.specialty,
+      })
+      .select()
+      .single();
+
+    if (prof) {
+      // Create default Mon-Sat working hours
+      const hours = [1, 2, 3, 4, 5, 6].map((d) => ({
+        company_id: company.id,
+        professional_id: prof.id,
+        day_of_week: d,
+        start_time: '09:00:00',
+        end_time: '18:00:00',
+        is_working: true,
+      }));
+      await supabase.from('working_hours').insert(hours);
+    }
+    setShowProfModal(false);
+    setProfForm({ name: '', phone: '', whatsapp: '', email: '', specialty: '' });
+    loadData();
+  };
+
+  const handleCreateManualAppt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!company) return;
+    const startIso = new Date(`${apptForm.date}T${apptForm.time}:00`).toISOString();
+    const { error } = await supabase.rpc('create_public_appointment', {
+      p_company_id: company.id,
+      p_service_id: apptForm.service_id,
+      p_professional_id: apptForm.professional_id,
+      p_start_at: startIso,
+      p_customer_name: apptForm.customer_name,
+      p_customer_phone: apptForm.customer_phone,
+    });
+    if (error) {
+      alert(error.message);
+      return;
+    }
+    setShowApptModal(false);
+    loadData();
+  };
+
+  const handleUpdateApptStatus = async (id: string, status: string) => {
+    await supabase.from('appointments').update({ status, updated_at: new Date().toISOString() }).eq('id', id);
+    loadData();
+  };
+
+  const exportCSV = () => {
+    const headers = ['Data,Cliente,Telefone,Servico,Profissional,Valor,Status'];
+    const rows = appointments.map((a) =>
+      `${new Date(a.start_at).toLocaleString('pt-BR')},"${a.customers?.name || ''}","${a.customers?.phone || ''}","${a.services?.name || ''}","${a.professionals?.name || ''}",${a.price},${a.status}`
+    );
+    const blob = new Blob([headers.concat(rows).join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `relatorio-agendamentos-${company?.slug || 'empresa'}.csv`;
+    a.click();
+  };
+
+  const bookingUrl = `${window.location.origin}/agendar/${company?.slug}`;
+
+  const todayStr = new Date().toDateString();
+  const todayAppts = appointments.filter((a) => new Date(a.start_at).toDateString() === todayStr);
+  const completedAppts = appointments.filter((a) => a.status === 'completed');
+  const totalRevenue = completedAppts.reduce((acc, a) => acc + Number(a.price || 0), 0);
+
+  const menuItems: { id: TabId; label: string; icon: any }[] = [
+    { id: 'overview', label: 'Visão Geral', icon: LayoutDashboard },
+    { id: 'agenda', label: 'Agenda', icon: Calendar },
+    { id: 'appointments', label: 'Agendamentos', icon: Clock },
+    { id: 'customers', label: 'Clientes', icon: Users },
+    { id: 'crm', label: 'CRM', icon: UserCheck },
+    { id: 'services', label: 'Serviços', icon: Scissors },
+    { id: 'professionals', label: 'Profissionais', icon: Users },
+    { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare },
+    { id: 'reports', label: 'Relatórios', icon: BarChart3 },
+    { id: 'settings', label: 'Configurações', icon: Settings },
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row pb-16 md:pb-0">
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:flex w-64 bg-white border-r border-slate-200 flex-col shrink-0">
+        <div className="p-5 border-b border-slate-100">
+          <div className="font-bold text-lg text-slate-900 truncate">{company?.name}</div>
+          <div className="text-xs text-slate-500">{company?.business_type}</div>
+        </div>
+
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+          {menuItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id)}
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
+                  tab === item.id ? 'bg-violet-50 text-violet-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="p-3 border-t border-slate-100">
+          <button onClick={signOut} className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 cursor-pointer">
+            <LogOut className="w-4 h-4" />
+            <span>Sair</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar with Trial Counter */}
+        <header className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="md:hidden font-bold text-slate-900">{company?.name}</span>
+            {license?.status === 'trial' && (
+              <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold ${
+                isTrialNearEnd ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-violet-50 text-violet-700 border border-violet-200'
+              }`}>
+                {isTrialNearEnd ? <AlertTriangle className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+                <span>Seu período de teste termina em: {trialRemainingFormatted}</span>
+              </div>
+            )}
+            {license?.status === 'active_lifetime' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">
+                <Check className="w-3.5 h-3.5" />
+                Acesso Vitalício Ativo
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(bookingUrl);
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 2000);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{copiedLink ? 'Link Copiado!' : 'Copiar Link Público'}</span>
+            </button>
+            <a
+              href={`/agendar/${company?.slug}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Abrir Agenda Pública</span>
+            </a>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+          {tab === 'overview' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  { label: 'Agendamentos Hoje', value: todayAppts.length },
+                  { label: 'Clientes Cadastrados', value: customers.length },
+                  { label: 'Atendimentos Concluídos', value: completedAppts.length },
+                  { label: 'Faturamento Concluído', value: `R$ ${totalRevenue.toFixed(2).replace('.', ',')}` },
+                ].map((k) => (
+                  <div key={k.label} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div className="text-xs font-medium text-slate-500 mb-1">{k.label}</div>
+                    <div className="text-2xl font-bold text-slate-900">{k.value}</div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="font-bold text-slate-900">Próximos Agendamentos</h3>
+                  <button
+                    onClick={() => setShowApptModal(true)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-xs font-semibold hover:bg-violet-700 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Novo Agendamento</span>
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {appointments.slice(0, 6).map((a) => (
+                    <div key={a.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-sm">
+                      <div>
+                        <div className="font-semibold text-slate-900">{a.customers?.name} — {a.services?.name}</div>
+                        <div className="text-xs text-slate-500">
+                          {new Date(a.start_at).toLocaleString('pt-BR')} • Profissional: {a.professionals?.name}
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-violet-100 text-violet-700">
+                        {a.status}
+                      </span>
+                    </div>
+                  ))}
+                  {appointments.length === 0 && <p className="text-sm text-slate-500">Nenhum agendamento ainda.</p>}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(tab === 'agenda' || tab === 'appointments') && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-900">Agendamentos</h2>
+                <button
+                  onClick={() => setShowApptModal(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Agendar</span>
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-slate-500 border-b">
+                    <tr>
+                      <th className="px-4 py-3">Data/Hora</th>
+                      <th className="px-4 py-3">Cliente</th>
+                      <th className="px-4 py-3">Serviço</th>
+                      <th className="px-4 py-3">Profissional</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {appointments.map((a) => (
+                      <tr key={a.id}>
+                        <td className="px-4 py-3">{new Date(a.start_at).toLocaleString('pt-BR')}</td>
+                        <td className="px-4 py-3 font-medium">{a.customers?.name}</td>
+                        <td className="px-4 py-3">{a.services?.name}</td>
+                        <td className="px-4 py-3">{a.professionals?.name}</td>
+                        <td className="px-4 py-3">{a.status}</td>
+                        <td className="px-4 py-3 text-right space-x-2">
+                          <button onClick={() => handleUpdateApptStatus(a.id, 'completed')} className="text-xs text-emerald-600 font-semibold cursor-pointer">Concluir</button>
+                          <button onClick={() => handleUpdateApptStatus(a.id, 'cancelled')} className="text-xs text-red-600 font-semibold cursor-pointer">Cancelar</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {(tab === 'customers' || tab === 'crm') && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3 justify-between">
+                <h2 className="text-lg font-bold text-slate-900">CRM & Clientes</h2>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={crmSearch}
+                    onChange={(e) => setCrmSearch(e.target.value)}
+                    placeholder="Buscar nome ou telefone..."
+                    className="px-3.5 py-2 rounded-xl border border-slate-200 text-sm"
+                  />
+                  <select value={crmFilter} onChange={(e) => setCrmFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white">
+                    <option value="all">Todos</option>
+                    <option value="new">Novos</option>
+                    <option value="recurring">Recorrentes</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {customers
+                  .filter((c) => !crmSearch || c.name.toLowerCase().includes(crmSearch.toLowerCase()) || c.phone.includes(crmSearch))
+                  .map((c) => (
+                    <div key={c.id} className="p-4 rounded-xl border border-slate-200 space-y-1">
+                      <div className="font-bold text-slate-900">{c.name}</div>
+                      <div className="text-xs text-slate-500">{c.phone}</div>
+                      <div className="text-xs text-emerald-700 font-semibold">Total gasto: R$ {Number(c.total_spent || 0).toFixed(2).replace('.', ',')}</div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'services' && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-900">Serviços</h2>
+                <button onClick={() => setShowServiceModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold cursor-pointer">
+                  <Plus className="w-4 h-4" />
+                  <span>Novo Serviço</span>
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {services.map((s) => (
+                  <div key={s.id} className="p-4 rounded-xl border border-slate-200">
+                    <div className="font-bold text-slate-900">{s.name}</div>
+                    <div className="text-sm text-violet-700 font-semibold">R$ {Number(s.price).toFixed(2).replace('.', ',')}</div>
+                    <div className="text-xs text-slate-500">{s.duration_minutes} min</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'professionals' && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-900">Profissionais</h2>
+                <button onClick={() => setShowProfModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold cursor-pointer">
+                  <Plus className="w-4 h-4" />
+                  <span>Novo Profissional</span>
+                </button>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {professionals.map((p) => (
+                  <div key={p.id} className="p-4 rounded-xl border border-slate-200">
+                    <div className="font-bold text-slate-900">{p.name}</div>
+                    <div className="text-xs text-slate-500">{p.specialty || 'Profissional'}</div>
+                    <div className="text-xs text-slate-500">{p.phone}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {tab === 'whatsapp' && <WhatsAppTab />}
+
+          {tab === 'reports' && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-900">Relatórios e Exportação</h2>
+                <button onClick={exportCSV} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold cursor-pointer">
+                  <Download className="w-4 h-4" />
+                  <span>Exportar CSV</span>
+                </button>
+              </div>
+              <p className="text-sm text-slate-600">Total de agendamentos registrados: <strong>{appointments.length}</strong></p>
+            </div>
+          )}
+
+          {tab === 'settings' && (
+            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-xl space-y-4">
+              <h2 className="text-lg font-bold text-slate-900">Configurações do Estabelecimento</h2>
+              <p className="text-sm text-slate-600">Link público de agendamento:</p>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono break-all">
+                {bookingUrl}
+              </div>
+              <button onClick={() => refreshAuthData()} className="px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold cursor-pointer">
+                Atualizar Dados
+              </button>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 z-40">
+        {[
+          { id: 'overview', label: 'Início', icon: LayoutDashboard },
+          { id: 'agenda', label: 'Agenda', icon: Calendar },
+          { id: 'crm', label: 'CRM', icon: Users },
+          { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare },
+          { id: 'settings', label: 'Config', icon: Settings },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setTab(item.id as TabId)}
+              className={`flex flex-col items-center gap-0.5 text-[11px] font-medium ${
+                tab === item.id ? 'text-violet-700' : 'text-slate-500'
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Modals */}
+      {showServiceModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <form onSubmit={handleCreateService} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex justify-between items-center"><h3 className="font-bold">Novo Serviço</h3><button type="button" onClick={() => setShowServiceModal(false)}><X className="w-5 h-5" /></button></div>
+            <input required placeholder="Nome do serviço" value={svcForm.name} onChange={(e) => setSvcForm({ ...svcForm, name: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <input required type="number" step="0.01" placeholder="Preço (R$)" value={svcForm.price} onChange={(e) => setSvcForm({ ...svcForm, price: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <input required type="number" placeholder="Duração (minutos)" value={svcForm.duration_minutes} onChange={(e) => setSvcForm({ ...svcForm, duration_minutes: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm">Salvar Serviço</button>
+          </form>
+        </div>
+      )}
+
+      {showProfModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <form onSubmit={handleCreateProfessional} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex justify-between items-center"><h3 className="font-bold">Novo Profissional</h3><button type="button" onClick={() => setShowProfModal(false)}><X className="w-5 h-5" /></button></div>
+            <input required placeholder="Nome" value={profForm.name} onChange={(e) => setProfForm({ ...profForm, name: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <input required placeholder="WhatsApp" value={profForm.phone} onChange={(e) => setProfForm({ ...profForm, phone: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <input placeholder="Especialidade" value={profForm.specialty} onChange={(e) => setProfForm({ ...profForm, specialty: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm">Salvar Profissional</button>
+          </form>
+        </div>
+      )}
+
+      {showApptModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <form onSubmit={handleCreateManualAppt} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex justify-between items-center"><h3 className="font-bold">Novo Agendamento</h3><button type="button" onClick={() => setShowApptModal(false)}><X className="w-5 h-5" /></button></div>
+            <input required placeholder="Nome do cliente" value={apptForm.customer_name} onChange={(e) => setApptForm({ ...apptForm, customer_name: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <input required placeholder="WhatsApp do cliente" value={apptForm.customer_phone} onChange={(e) => setApptForm({ ...apptForm, customer_phone: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <select required value={apptForm.service_id} onChange={(e) => setApptForm({ ...apptForm, service_id: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm bg-white">
+              <option value="">Escolha o serviço</option>
+              {services.map((s) => <option key={s.id} value={s.id}>{s.name} - R$ {s.price}</option>)}
+            </select>
+            <select required value={apptForm.professional_id} onChange={(e) => setApptForm({ ...apptForm, professional_id: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm bg-white">
+              <option value="">Escolha o profissional</option>
+              {professionals.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+            <div className="grid grid-cols-2 gap-2">
+              <input required type="date" value={apptForm.date} onChange={(e) => setApptForm({ ...apptForm, date: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+              <input required type="time" value={apptForm.time} onChange={(e) => setApptForm({ ...apptForm, time: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm">Confirmar Agendamento</button>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+};
