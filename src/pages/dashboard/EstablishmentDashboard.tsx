@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   BarChart3, Calendar, Clock, Copy, ExternalLink, LayoutDashboard, LogOut,
-  MessageSquare, Plus, Scissors, Settings, Users, UserCheck, Download, Check, X, AlertTriangle
+  MessageSquare, Plus, Scissors, Settings, Users, UserCheck, Download, Check, X, AlertTriangle,
+  Sparkles, Stethoscope, Dumbbell, HeartHandshake, Briefcase
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
@@ -215,12 +216,22 @@ export const EstablishmentDashboard: React.FC = () => {
   const completedAppts = appointments.filter((a) => a.status === 'completed');
   const totalRevenue = completedAppts.reduce((acc, a) => acc + Number(a.price || 0), 0);
 
+  const getServiceIcon = (businessType?: string) => {
+    const bt = (businessType || '').toLowerCase();
+    if (bt.includes('barbearia')) return Scissors;
+    if (bt.includes('salão') || bt.includes('estética') || bt.includes('manicure') || bt.includes('sobrancelha')) return Sparkles;
+    if (bt.includes('médica') || bt.includes('consultório') || bt.includes('clínica')) return Stethoscope;
+    if (bt.includes('massag') || bt.includes('terapeuta')) return HeartHandshake;
+    if (bt.includes('personal')) return Dumbbell;
+    return Briefcase;
+  };
+
   const menuItems: { id: TabId; label: string; icon: any }[] = [
     { id: 'overview', label: 'Visão Geral', icon: LayoutDashboard },
     { id: 'appointments', label: 'Agendamentos', icon: Calendar },
     { id: 'customers', label: 'Clientes', icon: Users },
     { id: 'crm', label: 'CRM', icon: UserCheck },
-    { id: 'services', label: 'Serviços', icon: Scissors },
+    { id: 'services', label: 'Serviços', icon: getServiceIcon(company?.business_type) },
     { id: 'professionals', label: 'Profissionais', icon: Users },
     { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare },
     { id: 'reports', label: 'Relatórios', icon: BarChart3 },
