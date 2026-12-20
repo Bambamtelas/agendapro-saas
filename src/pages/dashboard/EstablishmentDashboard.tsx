@@ -675,12 +675,40 @@ export const EstablishmentDashboard: React.FC = () => {
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">URL do Logotipo</label>
-                  <input placeholder="https://..." value={companyForm.logo_url} onChange={(e) => setCompanyForm({ ...companyForm, logo_url: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-sm" />
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Logotipo (Celular/PC)</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file || !company) return;
+                      const path = `${company.id}/logo-${Date.now()}.${file.name.split('.').pop()}`;
+                      const { error } = await supabase.storage.from('public-assets').upload(path, file, { upsert: true });
+                      if (error) { alert('Erro ao enviar imagem: ' + error.message); return; }
+                      const { data: pub } = supabase.storage.from('public-assets').getPublicUrl(path);
+                      setCompanyForm((prev) => ({ ...prev, logo_url: pub.publicUrl }));
+                    }}
+                    className="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-violet-50 file:text-violet-700 file:font-semibold cursor-pointer"
+                  />
+                  {companyForm.logo_url && <img src={companyForm.logo_url} alt="Logo" className="mt-2 h-12 rounded-lg object-cover" />}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">URL da Imagem de Capa</label>
-                  <input placeholder="https://..." value={companyForm.cover_url} onChange={(e) => setCompanyForm({ ...companyForm, cover_url: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-sm" />
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Imagem de Capa (Celular/PC)</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file || !company) return;
+                      const path = `${company.id}/cover-${Date.now()}.${file.name.split('.').pop()}`;
+                      const { error } = await supabase.storage.from('public-assets').upload(path, file, { upsert: true });
+                      if (error) { alert('Erro ao enviar imagem: ' + error.message); return; }
+                      const { data: pub } = supabase.storage.from('public-assets').getPublicUrl(path);
+                      setCompanyForm((prev) => ({ ...prev, cover_url: pub.publicUrl }));
+                    }}
+                    className="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-violet-50 file:text-violet-700 file:font-semibold cursor-pointer"
+                  />
+                  {companyForm.cover_url && <img src={companyForm.cover_url} alt="Capa" className="mt-2 h-12 w-full rounded-lg object-cover" />}
                 </div>
               </div>
               <div>
