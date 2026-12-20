@@ -173,18 +173,21 @@ export const EstablishmentDashboard: React.FC = () => {
           <div className="text-xs text-slate-500">{company?.business_type}</div>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+        <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
           {menuItems.map((item) => {
             const Icon = item.icon;
+            const isActive = tab === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition cursor-pointer ${
-                  tab === item.id ? 'bg-violet-50 text-violet-700 font-semibold' : 'text-slate-600 hover:bg-slate-50'
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
+                  isActive
+                    ? 'bg-violet-600 text-white font-semibold shadow-sm shadow-violet-200'
+                    : 'bg-slate-50 text-slate-700 hover:bg-violet-50 hover:text-violet-700 border border-slate-100'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-violet-600'}`} />
                 <span>{item.label}</span>
               </button>
             );
