@@ -144,9 +144,24 @@ export const PublicBookingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4">
       <div className="max-w-2xl mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="bg-gradient-to-r from-violet-700 to-indigo-700 p-6 sm:p-8 text-white">
-          <h1 className="text-2xl font-bold">{data.company.name}</h1>
-          <p className="text-violet-100 text-sm mt-1">{data.company.business_type} • Agendamento Online</p>
+        <div
+          className="p-6 sm:p-8 text-white relative bg-cover bg-center"
+          style={{
+            backgroundColor: data.company.primary_color || '#7C3AED',
+            backgroundImage: data.company.cover_url
+              ? `linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.7)), url(${data.company.cover_url})`
+              : undefined,
+          }}
+        >
+          <div className="flex items-center gap-4">
+            {data.company.logo_url && (
+              <img src={data.company.logo_url} alt={data.company.name} className="w-14 h-14 rounded-2xl object-cover bg-white p-0.5 shadow" />
+            )}
+            <div>
+              <h1 className="text-2xl font-bold">{data.company.name}</h1>
+              <p className="text-white/85 text-sm mt-0.5">{data.company.business_type} • Agendamento Online</p>
+            </div>
+          </div>
         </div>
 
         <form onSubmit={handleConfirm} className="p-6 sm:p-8 space-y-6">

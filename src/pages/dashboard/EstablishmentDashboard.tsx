@@ -40,6 +40,16 @@ export const EstablishmentDashboard: React.FC = () => {
   const [rescheduleAppt, setRescheduleAppt] = useState<Appointment | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleTime, setRescheduleTime] = useState('09:00');
+  const [companyForm, setCompanyForm] = useState({
+    name: company?.name || '',
+    phone: company?.phone || '',
+    whatsapp: company?.whatsapp || '',
+    address: company?.address || '',
+    primary_color: company?.primary_color || '#7C3AED',
+    logo_url: company?.logo_url || '',
+    cover_url: company?.cover_url || '',
+  });
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!company) return;
@@ -598,16 +608,56 @@ export const EstablishmentDashboard: React.FC = () => {
           )}
 
           {tab === 'settings' && (
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-xl space-y-4">
-              <h2 className="text-lg font-bold text-slate-900">Configurações do Estabelecimento</h2>
-              <p className="text-sm text-slate-600">Link público de agendamento:</p>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-sm font-mono break-all">
-                {bookingUrl}
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!company) return;
+                setSavingSettings(true);
+                await supabase
+                  .from('companies')
+                  .update({ ...companyForm, updated_at: new Date().toISOString() })
+                  .eq('id', company.id);
+                await refreshAuthData();
+                setSavingSettings(false);
+                alert('Configurações e personalização salvas!');
+              }}
+              className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm max-w-xl space-y-4"
+            >
+              <h2 className="text-lg font-bold text-slate-900">Configurações e Personalização</h2>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Link público de agendamento</label>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono break-all">
+                  {bookingUrl}
+                </div>
               </div>
-              <button onClick={() => refreshAuthData()} className="px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold cursor-pointer">
-                Atualizar Dados
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Nome do Estabelecimento</label>
+                  <input value={companyForm.name} onChange={(e) => setCompanyForm({ ...companyForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">Cor Principal</label>
+                  <input type="color" value={companyForm.primary_color} onChange={(e) => setCompanyForm({ ...companyForm, primary_color: e.target.value })} className="w-full h-10 p-1 rounded-xl border cursor-pointer" />
+                </div>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">URL do Logotipo</label>
+                  <input placeholder="https://..." value={companyForm.logo_url} onChange={(e) => setCompanyForm({ ...companyForm, logo_url: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">URL da Imagem de Capa</label>
+                  <input placeholder="https://..." value={companyForm.cover_url} onChange={(e) => setCompanyForm({ ...companyForm, cover_url: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Endereço</label>
+                <input placeholder="Rua, número, bairro..." value={companyForm.address} onChange={(e) => setCompanyForm({ ...companyForm, address: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-sm" />
+              </div>
+              <button type="submit" disabled={savingSettings} className="px-5 py-2.5 rounded-xl bg-violet-600 text-white text-sm font-semibold hover:bg-violet-700 cursor-pointer">
+                {savingSettings ? 'Salvando...' : 'Salvar Personalização'}
               </button>
-            </div>
+            </form>
           )}
         </main>
       </div>
