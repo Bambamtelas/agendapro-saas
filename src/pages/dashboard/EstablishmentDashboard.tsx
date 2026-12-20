@@ -9,7 +9,7 @@ import { WhatsAppTab } from './WhatsAppTab';
 import type { Appointment, Customer, Professional, Service } from '../../types/database';
 
 type TabId =
-  | 'overview' | 'agenda' | 'appointments' | 'customers' | 'crm'
+  | 'overview' | 'appointments' | 'customers' | 'crm'
   | 'services' | 'professionals' | 'whatsapp' | 'reports' | 'settings';
 
 export const EstablishmentDashboard: React.FC = () => {
@@ -135,6 +135,29 @@ export const EstablishmentDashboard: React.FC = () => {
     loadData();
   };
 
+  const sendAppointmentWhatsApp = async (a: Appointment, type: 'confirmation' | 'reminder') => {
+    if (!company || !a.customers?.phone) {
+      alert('Cliente sem telefone cadastrado.');
+      return;
+    }
+    const dt = new Date(a.start_at);
+    const dataStr = dt.toLocaleDateString('pt-BR');
+    const horaStr = dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const msg =
+      type === 'confirmation'
+        ? `Olá ${a.customers.name}! Seu agendamento de *${a.services?.name}* com *${a.professionals?.name}* em *${company.name}* foi confirmado para o dia *${dataStr}* às *${horaStr}*.`
+        : `Olá ${a.customers.name}! Lembrando do seu agendamento em *${company.name}* no dia *${dataStr}* às *${horaStr}* para *${a.services?.name}* com *${a.professionals?.name}*.`;
+
+    const { data, error } = await supabase.functions.invoke('whatsapp-manager', {
+      body: { action: 'send', company_id: company.id, phone: a.customers.phone, message: msg },
+    });
+    if (error || data?.error) {
+      alert(data?.error || 'Erro ao enviar WhatsApp. Verifique se o WhatsApp está conectado.');
+    } else {
+      alert(type === 'confirmation' ? 'Confirmação enviada no WhatsApp!' : 'Lembrete enviado no WhatsApp!');
+    }
+  };
+
   const exportCSV = () => {
     const headers = ['Data,Cliente,Telefone,Servico,Profissional,Valor,Status'];
     const rows = appointments.map((a) =>
@@ -157,8 +180,7 @@ export const EstablishmentDashboard: React.FC = () => {
 
   const menuItems: { id: TabId; label: string; icon: any }[] = [
     { id: 'overview', label: 'Visão Geral', icon: LayoutDashboard },
-    { id: 'agenda', label: 'Agenda', icon: Calendar },
-    { id: 'appointments', label: 'Agendamentos', icon: Clock },
+    { id: 'appointments', label: 'Agendamentos', icon: Calendar },
     { id: 'customers', label: 'Clientes', icon: Users },
     { id: 'crm', label: 'CRM', icon: UserCheck },
     { id: 'services', label: 'Serviços', icon: Scissors },
@@ -311,7 +333,7 @@ export const EstablishmentDashboard: React.FC = () => {
             </div>
           )}
 
-          {(tab === 'agenda' || tab === 'appointments') && (
+          {tab === 'appointments' && (
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-slate-900">Agendamentos</h2>
@@ -343,9 +365,11 @@ export const EstablishmentDashboard: React.FC = () => {
                         <td className="px-4 py-3">{a.services?.name}</td>
                         <td className="px-4 py-3">{a.professionals?.name}</td>
                         <td className="px-4 py-3">{a.status}</td>
-                        <td className="px-4 py-3 text-right space-x-2">
-                          <button onClick={() => handleUpdateApptStatus(a.id, 'completed')} className="text-xs text-emerald-600 font-semibold cursor-pointer">Concluir</button>
-                          <button onClick={() => handleUpdateApptStatus(a.id, 'cancelled')} className="text-xs text-red-600 font-semibold cursor-pointer">Cancelar</button>
+                        <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                          <button onClick={() => sendAppointmentWhatsApp(a, 'confirmation')} className="text-xs text-violet-600 font-semibold hover:underline cursor-pointer">Reenviar Confirmação</button>
+                          <button onClick={() => sendAppointmentWhatsApp(a, 'reminder')} className="text-xs text-amber-600 font-semibold hover:underline cursor-pointer">Enviar Lembrete</button>
+                          <button onClick={() => handleUpdateApptStatus(a.id, 'completed')} className="text-xs text-emerald-600 font-semibold hover:underline cursor-pointer">Concluir</button>
+                          <button onClick={() => handleUpdateApptStatus(a.id, 'cancelled')} className="text-xs text-red-600 font-semibold hover:underline cursor-pointer">Cancelar</button>
                         </td>
                       </tr>
                     ))}
@@ -464,7 +488,7 @@ export const EstablishmentDashboard: React.FC = () => {
       <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 flex justify-around py-2 z-40">
         {[
           { id: 'overview', label: 'Início', icon: LayoutDashboard },
-          { id: 'agenda', label: 'Agenda', icon: Calendar },
+          { id: 'appointments', label: 'Agenda', icon: Calendar },
           { id: 'crm', label: 'CRM', icon: Users },
           { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare },
           { id: 'settings', label: 'Config', icon: Settings },
