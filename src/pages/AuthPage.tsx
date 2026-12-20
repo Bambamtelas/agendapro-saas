@@ -86,11 +86,12 @@ export const AuthPage: React.FC = () => {
       {/* Left Hero Section */}
       <div className="lg:w-1/2 bg-gradient-to-br from-violet-700 via-purple-700 to-indigo-800 text-white p-8 lg:p-14 flex flex-col justify-between">
         <div>
-          <div className="flex items-center gap-3 mb-10">
-            <div className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center">
-              <Calendar className="w-6 h-6 text-white" />
-            </div>
-            <span className="text-2xl font-bold tracking-tight">{platformConfig.app_name}</span>
+          <div className="mb-8">
+            <img
+              src="/logo.png"
+              alt={platformConfig.app_name}
+              className="h-28 sm:h-36 w-auto object-contain drop-shadow-lg"
+            />
           </div>
 
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 text-sm font-medium mb-6">
