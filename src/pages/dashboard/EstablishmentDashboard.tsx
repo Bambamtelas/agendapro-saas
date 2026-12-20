@@ -561,10 +561,43 @@ export const EstablishmentDashboard: React.FC = () => {
               </div>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {services.map((s) => (
-                  <div key={s.id} className="p-4 rounded-xl border border-slate-200">
-                    <div className="font-bold text-slate-900">{s.name}</div>
-                    <div className="text-sm text-violet-700 font-semibold">R$ {Number(s.price).toFixed(2).replace('.', ',')}</div>
-                    <div className="text-xs text-slate-500">{s.duration_minutes} min</div>
+                  <div key={s.id} className="p-4 rounded-xl border border-slate-200 flex flex-col justify-between space-y-2">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-bold text-slate-900">{s.name}</div>
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${s.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                          {s.is_active ? 'Ativo' : 'Inativo'}
+                        </span>
+                      </div>
+                      {s.description && <p className="text-xs text-slate-600 mt-1">{s.description}</p>}
+                      <div className="text-sm text-violet-700 font-semibold mt-1">R$ {Number(s.price).toFixed(2).replace('.', ',')}</div>
+                      <div className="text-xs text-slate-500">
+                        {s.duration_minutes} min {s.buffer_minutes > 0 ? `(+${s.buffer_minutes} min intervalo)` : ''}
+                      </div>
+                    </div>
+                    <div className="pt-2 border-t border-slate-100 flex justify-between text-xs">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase.from('services').update({ is_active: !s.is_active }).eq('id', s.id);
+                          loadData();
+                        }}
+                        className="text-violet-600 font-semibold hover:underline cursor-pointer"
+                      >
+                        {s.is_active ? 'Desativar' : 'Ativar'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!confirm(`Excluir o serviço "${s.name}"?`)) return;
+                          await supabase.from('services').delete().eq('id', s.id);
+                          loadData();
+                        }}
+                        className="text-red-600 font-semibold hover:underline cursor-pointer"
+                      >
+                        Excluir
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -708,10 +741,14 @@ export const EstablishmentDashboard: React.FC = () => {
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <form onSubmit={handleCreateService} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
             <div className="flex justify-between items-center"><h3 className="font-bold">Novo Serviço</h3><button type="button" onClick={() => setShowServiceModal(false)}><X className="w-5 h-5" /></button></div>
-            <input required placeholder="Nome do serviço" value={svcForm.name} onChange={(e) => setSvcForm({ ...svcForm, name: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
-            <input required type="number" step="0.01" placeholder="Preço (R$)" value={svcForm.price} onChange={(e) => setSvcForm({ ...svcForm, price: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
-            <input required type="number" placeholder="Duração (minutos)" value={svcForm.duration_minutes} onChange={(e) => setSvcForm({ ...svcForm, duration_minutes: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm">Salvar Serviço</button>
+            <input required placeholder="Nome do serviço (ex: Consultoria Física)" value={svcForm.name} onChange={(e) => setSvcForm({ ...svcForm, name: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <textarea rows={2} placeholder="Descrição do serviço (opcional)" value={svcForm.description} onChange={(e) => setSvcForm({ ...svcForm, description: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
+            <div className="grid grid-cols-3 gap-2">
+              <input required type="number" step="0.01" placeholder="Preço (R$)" value={svcForm.price} onChange={(e) => setSvcForm({ ...svcForm, price: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+              <input required type="number" placeholder="Duração (min)" value={svcForm.duration_minutes} onChange={(e) => setSvcForm({ ...svcForm, duration_minutes: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+              <input type="number" placeholder="Intervalo (min)" value={svcForm.buffer_minutes} onChange={(e) => setSvcForm({ ...svcForm, buffer_minutes: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm cursor-pointer">Salvar Serviço</button>
           </form>
         </div>
       )}

@@ -29,6 +29,7 @@ export const AuthPage: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [businessType, setBusinessType] = useState('Barbearia');
+  const [customBusinessType, setCustomBusinessType] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,12 +59,17 @@ export const AuthPage: React.FC = () => {
           return;
         }
 
+        const finalBusinessType =
+          businessType === 'Outros' && customBusinessType.trim()
+            ? customBusinessType.trim()
+            : businessType;
+
         const { error: rpcErr } = await supabase.rpc('register_company_and_owner', {
           p_full_name: fullName,
           p_email: email,
           p_phone: phone,
           p_company_name: companyName,
-          p_business_type: businessType,
+          p_business_type: finalBusinessType,
         });
         if (rpcErr) throw rpcErr;
         await refreshAuthData();
@@ -218,6 +224,19 @@ export const AuthPage: React.FC = () => {
                     />
                   </div>
                 </div>
+                {businessType === 'Outros' && (
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">Qual é o seu segmento?</label>
+                    <input
+                      type="text"
+                      required
+                      value={customBusinessType}
+                      onChange={(e) => setCustomBusinessType(e.target.value)}
+                      placeholder="Ex: Academia, Pet Shop, Consultoria..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-violet-600 outline-none text-sm"
+                    />
+                  </div>
+                )}
               </>
             )}
 
