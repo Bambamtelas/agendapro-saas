@@ -233,7 +233,7 @@ export const PublicBookingPage: React.FC = () => {
     <div className="min-h-screen bg-slate-50 py-4 sm:py-8 px-3 sm:px-4">
       <div className="max-w-2xl mx-auto bg-white rounded-2xl sm:rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
         <div
-          className="p-5 sm:p-8 text-white relative bg-cover bg-center"
+          className="min-h-[170px] sm:min-h-[224px] flex items-end p-5 sm:p-8 text-white relative bg-cover bg-center"
           style={{
             backgroundColor: data.company.primary_color || '#7C3AED',
             backgroundImage: data.company.cover_url
