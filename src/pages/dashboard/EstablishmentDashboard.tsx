@@ -871,6 +871,10 @@ export const EstablishmentDashboard: React.FC = () => {
                 </div>
               </div>
               <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">WhatsApp do Estabelecimento (para receber avisos)</label>
+                <input placeholder="(11) 99999-9999" value={companyForm.phone} onChange={(e) => setCompanyForm({ ...companyForm, phone: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-sm" />
+              </div>
+              <div>
                 <label className="block text-xs font-medium text-slate-600 mb-1">Endereço</label>
                 <input placeholder="Rua, número, bairro..." value={companyForm.address} onChange={(e) => setCompanyForm({ ...companyForm, address: e.target.value })} className="w-full px-3 py-2 rounded-xl border text-sm" />
               </div>
