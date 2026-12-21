@@ -67,6 +67,7 @@ export const EstablishmentDashboard: React.FC = () => {
   // Modals
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [svcForm, setSvcForm] = useState({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0', image_url: '' });
+  const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
   const [uploadingSvcImg, setUploadingSvcImg] = useState(false);
 
   const compressImageToWebp = (file: File, maxSize = 200, quality = 0.72): Promise<Blob> => {
@@ -155,7 +156,7 @@ export const EstablishmentDashboard: React.FC = () => {
   const handleCreateService = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!company) return;
-    await supabase.from('services').insert({
+    const payload = {
       company_id: company.id,
       name: svcForm.name,
       description: svcForm.description,
@@ -163,8 +164,14 @@ export const EstablishmentDashboard: React.FC = () => {
       duration_minutes: Number(svcForm.duration_minutes || 30),
       buffer_minutes: Number(svcForm.buffer_minutes || 0),
       image_url: svcForm.image_url || null,
-    });
+    };
+    if (editingServiceId) {
+      await supabase.from('services').update(payload).eq('id', editingServiceId);
+    } else {
+      await supabase.from('services').insert(payload);
+    }
     setShowServiceModal(false);
+    setEditingServiceId(null);
     setSvcForm({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0', image_url: '' });
     loadData();
   };
@@ -679,7 +686,14 @@ export const EstablishmentDashboard: React.FC = () => {
             <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-slate-900">Serviços</h2>
-                <button onClick={() => setShowServiceModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold cursor-pointer">
+                <button
+                  onClick={() => {
+                    setEditingServiceId(null);
+                    setSvcForm({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0', image_url: '' });
+                    setShowServiceModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 text-white text-sm font-semibold cursor-pointer"
+                >
                   <Plus className="w-4 h-4" />
                   <span>Novo Serviço</span>
                 </button>
@@ -710,6 +724,24 @@ export const EstablishmentDashboard: React.FC = () => {
                         className="text-violet-600 font-semibold hover:underline cursor-pointer"
                       >
                         {s.is_active ? 'Desativar' : 'Ativar'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingServiceId(s.id);
+                          setSvcForm({
+                            name: s.name || '',
+                            description: s.description || '',
+                            price: String(s.price ?? ''),
+                            duration_minutes: String(s.duration_minutes ?? 30),
+                            buffer_minutes: String(s.buffer_minutes ?? 0),
+                            image_url: (s as any).image_url || '',
+                          });
+                          setShowServiceModal(true);
+                        }}
+                        className="text-slate-700 font-semibold hover:underline cursor-pointer"
+                      >
+                        Editar
                       </button>
                       <button
                         type="button"
@@ -895,7 +927,10 @@ export const EstablishmentDashboard: React.FC = () => {
       {showServiceModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
           <form onSubmit={handleCreateService} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
-            <div className="flex justify-between items-center"><h3 className="font-bold">Novo Serviço</h3><button type="button" onClick={() => setShowServiceModal(false)}><X className="w-5 h-5" /></button></div>
+            <div className="flex justify-between items-center">
+              <h3 className="font-bold">{editingServiceId ? 'Editar Serviço' : 'Novo Serviço'}</h3>
+              <button type="button" onClick={() => { setShowServiceModal(false); setEditingServiceId(null); }}><X className="w-5 h-5" /></button>
+            </div>
             <input required placeholder="Nome do serviço (ex: Consultoria Física)" value={svcForm.name} onChange={(e) => setSvcForm({ ...svcForm, name: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
             <textarea rows={2} placeholder="Descrição do serviço (opcional)" value={svcForm.description} onChange={(e) => setSvcForm({ ...svcForm, description: e.target.value })} className="w-full px-3.5 py-2 rounded-xl border text-sm" />
             <div className="grid grid-cols-3 gap-2">
