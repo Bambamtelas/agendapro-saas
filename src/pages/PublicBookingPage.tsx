@@ -99,7 +99,7 @@ export const PublicBookingPage: React.FC = () => {
       });
       if (rpcErr) throw rpcErr;
       // Trigger immediate WhatsApp queue processing (customer + establishment)
-      supabase.functions.invoke('process-whatsapp-queue', {
+      await supabase.functions.invoke('process-whatsapp-queue', {
         body: {
           establishment_notification: {
             company_id: data.company.id,
