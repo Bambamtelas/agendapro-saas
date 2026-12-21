@@ -31,12 +31,12 @@ BEGIN
     a.id,
     a.start_at,
     a.end_at,
-    a.status,
+    a.status::TEXT,
     a.service_id,
-    s.name AS service_name,
-    COALESCE(s.duration_minutes, 30) AS duration_minutes,
+    s.name::TEXT AS service_name,
+    COALESCE(s.duration_minutes, 30)::INT AS duration_minutes,
     a.professional_id,
-    p.name AS professional_name
+    p.name::TEXT AS professional_name
   FROM public.appointments a
   JOIN public.customers c ON c.id = a.customer_id
   JOIN public.services s ON s.id = a.service_id
