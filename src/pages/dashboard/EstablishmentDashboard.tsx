@@ -25,6 +25,24 @@ export const EstablishmentDashboard: React.FC = () => {
   const [copiedLink, setCopiedLink] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [resetSuccessId, setResetSuccessId] = useState<string | null>(null);
+
+  const handleResetConversation = async (customer: Customer) => {
+    if (!company) return;
+    const cleanPhone = String(customer.phone || '').replace(/\D/g, '');
+    if (cleanPhone.length < 8) return;
+    const { error } = await supabase
+      .from('whatsapp_handoffs')
+      .delete()
+      .eq('company_id', company.id)
+      .ilike('phone', `%${cleanPhone.slice(-8)}%`);
+    if (error) {
+      alert('Erro ao resetar conversa: ' + error.message);
+      return;
+    }
+    setResetSuccessId(customer.id);
+    setTimeout(() => setResetSuccessId(null), 2500);
+  };
 
   useEffect(() => {
     setIsStandalone(window.matchMedia('(display-mode: standalone)').matches);
@@ -570,6 +588,15 @@ export const EstablishmentDashboard: React.FC = () => {
                           </button>
                         </div>
                       )}
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleResetConversation(c)}
+                          className="w-full py-1.5 px-3 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-semibold transition cursor-pointer"
+                        >
+                          {resetSuccessId === c.id ? 'Conversa Resetada!' : 'Resetar Conversa'}
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
