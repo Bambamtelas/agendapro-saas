@@ -264,11 +264,11 @@ export const PublicBookingPage: React.FC = () => {
           style={{
             backgroundColor: data.company.primary_color || '#7C3AED',
             backgroundImage: data.company.cover_url
-              ? `linear-gradient(rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0.7)), url(${data.company.cover_url})`
+              ? `url(${data.company.cover_url})`
               : undefined,
           }}
         >
-          <div className="flex items-center gap-3.5 sm:gap-4 w-fit max-w-full bg-slate-900/35 backdrop-blur-sm border border-white/15 rounded-2xl p-3 sm:p-3.5 shadow-md">
+          <div className="flex items-center gap-3.5 sm:gap-4 w-fit max-w-full bg-black/20 backdrop-blur-[2px] border border-white/15 rounded-2xl p-3 sm:p-3.5 shadow-sm">
             {data.company.logo_url && (
               <img src={data.company.logo_url} alt={data.company.name} className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover bg-white p-0.5 shadow shrink-0" />
             )}
