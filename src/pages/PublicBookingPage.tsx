@@ -241,7 +241,7 @@ export const PublicBookingPage: React.FC = () => {
               : undefined,
           }}
         >
-          <div className="flex items-center gap-3.5 sm:gap-4 w-full bg-slate-900/65 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 sm:p-4 shadow-lg">
+          <div className="flex items-center gap-3.5 sm:gap-4 w-fit max-w-full bg-slate-900/35 backdrop-blur-sm border border-white/15 rounded-2xl p-3 sm:p-3.5 shadow-md">
             {data.company.logo_url && (
               <img src={data.company.logo_url} alt={data.company.name} className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl object-cover bg-white p-0.5 shadow shrink-0" />
             )}
