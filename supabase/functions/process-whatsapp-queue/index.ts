@@ -90,7 +90,7 @@ serve(async (req) => {
     // Fetch pending queue items
     const { data: items } = await supabaseAdmin
       .from('whatsapp_message_queue')
-      .select('*, whatsapp_sessions!inner(instance_name, status)')
+      .select('*')
       .eq('status', 'pending')
       .lte('scheduled_for', new Date().toISOString())
       .lt('attempts', 3)
@@ -99,7 +99,14 @@ serve(async (req) => {
     let processed = 0;
 
     for (const item of items || []) {
-      const session = item.whatsapp_sessions;
+      const { data: session } = await supabaseAdmin
+        .from('whatsapp_sessions')
+        .select('instance_name, status')
+        .eq('company_id', item.company_id)
+        .eq('status', 'connected')
+        .limit(1)
+        .single();
+
       if (!session || session.status !== 'connected') {
         await supabaseAdmin
           .from('whatsapp_message_queue')
