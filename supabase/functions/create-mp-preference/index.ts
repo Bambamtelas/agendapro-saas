@@ -56,53 +56,43 @@ serve(async (req) => {
     const externalReference = `${company_id}|${user.id}|${Date.now()}`;
     const webhookUrl = `${Deno.env.get('SUPABASE_URL')}/functions/v1/mp-webhook`;
 
-    const preferencePayload = {
-      items: [
-        {
-          id: 'agendapro-lifetime',
-          title: `${settings.app_name} — Ativação Vitalícia`,
-          description: 'Pagamento único para acesso vitalício sem mensalidades',
-          quantity: 1,
-          currency_id: settings.currency || 'BRL',
-          unit_price: Number(settings.activation_price),
-        },
-      ],
+    const pixPayload = {
+      transaction_amount: Number(settings.activation_price),
+      description: `${settings.app_name} — Ativação Vitalícia`,
+      payment_method_id: 'pix',
       payer: {
         email: user.email,
       },
       external_reference: externalReference,
       notification_url: webhookUrl,
-      back_urls: {
-        success: `${return_url}?payment=success`,
-        failure: `${return_url}?payment=failure`,
-        pending: `${return_url}?payment=pending`,
-      },
-      auto_return: 'approved',
     };
 
-    const mpResponse = await fetch('https://api.mercadopago.com/checkout/preferences', {
+    const mpResponse = await fetch('https://api.mercadopago.com/v1/payments', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${settings.mp_access_token_encrypted}`,
         'Content-Type': 'application/json',
+        'X-Idempotency-Key': externalReference,
       },
-      body: JSON.stringify(preferencePayload),
+      body: JSON.stringify(pixPayload),
     });
 
     const mpData = await mpResponse.json();
     if (!mpResponse.ok) {
-      return new Response(JSON.stringify({ error: 'Erro ao criar preferência no Mercado Pago', details: mpData }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ error: 'Erro ao gerar PIX no Mercado Pago', details: mpData }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
+
+    const txData = mpData.point_of_interaction?.transaction_data || {};
 
     // Record pending payment
     await supabaseAdmin.from('payments').insert({
       company_id,
       user_id: user.id,
-      preference_id: mpData.id,
+      mp_payment_id: String(mpData.id),
       external_reference: externalReference,
       amount: Number(settings.activation_price),
       currency: settings.currency || 'BRL',
-      status: 'pending',
+      status: mpData.status || 'pending',
     });
 
     // Update license status to pending_payment if expired
@@ -114,8 +104,10 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        preference_id: mpData.id,
-        init_point: settings.mp_environment === 'sandbox' ? mpData.sandbox_init_point : mpData.init_point,
+        payment_id: mpData.id,
+        status: mpData.status,
+        qr_code: txData.qr_code || null,
+        qr_code_base64: txData.qr_code_base64 || null,
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
