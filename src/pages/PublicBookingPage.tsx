@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Calendar, CheckCircle2, Clock, Scissors, User, Loader2 } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, Scissors, User, Loader2, MapPin } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 export const PublicBookingPage: React.FC = () => {
@@ -248,6 +248,12 @@ export const PublicBookingPage: React.FC = () => {
             <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl font-bold break-words">{data.company.name}</h1>
               <p className="text-white/85 text-xs sm:text-sm mt-0.5 break-words">{data.company.business_type} • Agendamento Online</p>
+              {data.company.address && (
+                <p className="text-white/90 text-xs mt-1 flex items-center gap-1 break-words">
+                  <MapPin className="w-3.5 h-3.5 shrink-0" />
+                  <span>{data.company.address}</span>
+                </p>
+              )}
             </div>
           </div>
         </div>
