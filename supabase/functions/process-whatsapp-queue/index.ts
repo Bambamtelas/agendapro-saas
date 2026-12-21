@@ -1,12 +1,47 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-serve(async () => {
+serve(async (req) => {
   try {
+    const body = await req.json().catch(() => ({}));
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
+
+    if (body?.establishment_notification?.company_id) {
+      const notif = body.establishment_notification;
+      const { data: comp } = await supabaseAdmin
+        .from('companies')
+        .select('phone')
+        .eq('id', notif.company_id)
+        .single();
+
+      const { data: sess } = await supabaseAdmin
+        .from('whatsapp_sessions')
+        .select('id, status')
+        .eq('company_id', notif.company_id)
+        .eq('status', 'connected')
+        .limit(1)
+        .single();
+
+      if (comp?.phone && sess?.id) {
+        const cleanPhone = String(comp.phone).replace(/\D/g, '');
+        if (cleanPhone.length >= 10) {
+          const msg = `📅 *Novo Agendamento Confirmado!*\n\n👤 Cliente: ${notif.customer_name} (${notif.customer_phone})\n✂️ Serviço: ${notif.service_name}\n👩‍💼 Profissional: ${notif.professional_name}\n🗓️ Data: ${notif.date} às ${notif.time}`;
+          await supabaseAdmin.from('whatsapp_message_queue').insert({
+            company_id: notif.company_id,
+            whatsapp_session_id: sess.id,
+            recipient_phone: cleanPhone,
+            message_text: msg,
+            status: 'pending',
+            scheduled_for: new Date().toISOString(),
+            attempts: 0,
+            max_attempts: 3,
+          });
+        }
+      }
+    }
 
     const { data: waConfig } = await supabaseAdmin
       .from('whatsapp_integrations')

@@ -89,8 +89,20 @@ export const PublicBookingPage: React.FC = () => {
         p_customer_phone: phone,
       });
       if (rpcErr) throw rpcErr;
-      // Trigger immediate WhatsApp queue processing
-      supabase.functions.invoke('process-whatsapp-queue').catch(() => {});
+      // Trigger immediate WhatsApp queue processing (customer + establishment)
+      supabase.functions.invoke('process-whatsapp-queue', {
+        body: {
+          establishment_notification: {
+            company_id: data.company.id,
+            customer_name: name,
+            customer_phone: phone,
+            service_name: selectedService.name,
+            professional_name: selectedProf.name,
+            date,
+            time,
+          },
+        },
+      }).catch(() => {});
       setConfirmed(true);
     } catch (err: any) {
       setError(err.message || 'Erro ao realizar agendamento.');
