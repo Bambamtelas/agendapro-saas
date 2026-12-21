@@ -66,7 +66,44 @@ export const EstablishmentDashboard: React.FC = () => {
 
   // Modals
   const [showServiceModal, setShowServiceModal] = useState(false);
-  const [svcForm, setSvcForm] = useState({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0' });
+  const [svcForm, setSvcForm] = useState({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0', image_url: '' });
+  const [uploadingSvcImg, setUploadingSvcImg] = useState(false);
+
+  const compressImageToWebp = (file: File, maxSize = 200, quality = 0.72): Promise<Blob> => {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let { width, height } = img;
+        if (width > height) {
+          if (width > maxSize) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          }
+        } else if (height > maxSize) {
+          width = Math.round((width * maxSize) / height);
+          height = maxSize;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas não suportado'));
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error('Falha ao comprimir imagem'))),
+          'image/webp',
+          quality
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Imagem inválida'));
+      };
+      img.src = url;
+    });
+  };
 
   const [showProfModal, setShowProfModal] = useState(false);
   const [profForm, setProfForm] = useState({ name: '', phone: '', whatsapp: '', email: '', specialty: '' });
@@ -125,9 +162,10 @@ export const EstablishmentDashboard: React.FC = () => {
       price: Number(svcForm.price || 0),
       duration_minutes: Number(svcForm.duration_minutes || 30),
       buffer_minutes: Number(svcForm.buffer_minutes || 0),
+      image_url: svcForm.image_url || null,
     });
     setShowServiceModal(false);
-    setSvcForm({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0' });
+    setSvcForm({ name: '', description: '', price: '', duration_minutes: '30', buffer_minutes: '0', image_url: '' });
     loadData();
   };
 
@@ -865,7 +903,45 @@ export const EstablishmentDashboard: React.FC = () => {
               <input required type="number" placeholder="Duração (min)" value={svcForm.duration_minutes} onChange={(e) => setSvcForm({ ...svcForm, duration_minutes: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
               <input type="number" placeholder="Intervalo (min)" value={svcForm.buffer_minutes} onChange={(e) => setSvcForm({ ...svcForm, buffer_minutes: e.target.value })} className="px-3 py-2 rounded-xl border text-sm" />
             </div>
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm cursor-pointer">Salvar Serviço</button>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1">
+                Imagem do Serviço <span className="text-slate-400 font-normal">(comprimida automaticamente)</span>
+              </label>
+              <div className="flex items-center gap-3">
+                {svcForm.image_url && (
+                  <img src={svcForm.image_url} alt="Serviço" className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0" />
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={uploadingSvcImg}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file || !company) return;
+                    setUploadingSvcImg(true);
+                    try {
+                      const compressed = await compressImageToWebp(file, 200, 0.72);
+                      const path = `${company.id}/service-${Date.now()}.webp`;
+                      const { error } = await supabase.storage.from('public-assets').upload(path, compressed, {
+                        upsert: true,
+                        contentType: 'image/webp',
+                      });
+                      if (error) throw error;
+                      const { data: pub } = supabase.storage.from('public-assets').getPublicUrl(path);
+                      setSvcForm((prev) => ({ ...prev, image_url: pub.publicUrl }));
+                    } catch (err: any) {
+                      alert('Erro ao enviar imagem: ' + (err.message || err));
+                    } finally {
+                      setUploadingSvcImg(false);
+                    }
+                  }}
+                  className="w-full text-xs text-slate-600 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:bg-violet-50 file:text-violet-700 file:font-semibold cursor-pointer"
+                />
+              </div>
+            </div>
+            <button type="submit" disabled={uploadingSvcImg} className="w-full py-2.5 rounded-xl bg-violet-600 text-white font-semibold text-sm cursor-pointer disabled:opacity-50">
+              {uploadingSvcImg ? 'Comprimindo imagem...' : 'Salvar Serviço'}
+            </button>
           </form>
         </div>
       )}

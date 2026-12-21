@@ -398,13 +398,18 @@ export const PublicBookingPage: React.FC = () => {
                   type="button"
                   key={s.id}
                   onClick={() => setSelectedService(s)}
-                  className={`p-3.5 rounded-xl border text-left transition cursor-pointer ${
+                  className={`p-3.5 rounded-xl border text-left transition cursor-pointer flex items-center gap-3 ${
                     selectedService?.id === s.id ? 'border-violet-600 bg-violet-50' : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <div className="font-semibold text-sm text-slate-900">{s.name}</div>
-                  <div className="text-xs text-slate-500 mt-0.5">
-                    R$ {Number(s.price).toFixed(2).replace('.', ',')} • {s.duration_minutes} min
+                  {s.image_url && (
+                    <img src={s.image_url} alt={s.name} className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm text-slate-900">{s.name}</div>
+                    <div className="text-xs text-slate-500 mt-0.5">
+                      R$ {Number(s.price).toFixed(2).replace('.', ',')} • {s.duration_minutes} min
+                    </div>
                   </div>
                 </button>
               ))}
