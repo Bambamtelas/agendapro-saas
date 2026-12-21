@@ -19,6 +19,15 @@ export const PublicBookingPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
+  const [publicTab, setPublicTab] = useState<'book' | 'manage'>('book');
+  const [managePhone, setManagePhone] = useState('');
+  const [myAppointments, setMyAppointments] = useState<any[]>([]);
+  const [manageLoading, setManageLoading] = useState(false);
+  const [manageMsg, setManageMsg] = useState('');
+  const [rescheduleTarget, setRescheduleTarget] = useState<any>(null);
+  const [rescheduleDate, setRescheduleDate] = useState(new Date().toISOString().split('T')[0]);
+  const [rescheduleTime, setRescheduleTime] = useState('');
+
   useEffect(() => {
     if (!slug) return;
     supabase
@@ -111,6 +120,73 @@ export const PublicBookingPage: React.FC = () => {
     }
   };
 
+  const handleLookupAppointments = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!data?.company || !managePhone.trim()) return;
+    setManageLoading(true);
+    setManageMsg('');
+    try {
+      const { data: rows, error: rpcErr } = await supabase.rpc('get_public_customer_appointments', {
+        p_company_id: data.company.id,
+        p_phone: managePhone,
+      });
+      if (rpcErr) throw rpcErr;
+      setMyAppointments(rows || []);
+      if (!rows || rows.length === 0) {
+        setManageMsg('Nenhum agendamento futuro encontrado para este WhatsApp.');
+      }
+    } catch (err: any) {
+      setManageMsg(err.message || 'Erro ao buscar agendamentos.');
+    } finally {
+      setManageLoading(false);
+    }
+  };
+
+  const handleCancelPublicAppt = async (apptId: string) => {
+    if (!data?.company || !confirm('Deseja realmente cancelar este agendamento?')) return;
+    setManageLoading(true);
+    setManageMsg('');
+    try {
+      const { error: rpcErr } = await supabase.rpc('cancel_public_appointment', {
+        p_company_id: data.company.id,
+        p_appointment_id: apptId,
+        p_phone: managePhone,
+      });
+      if (rpcErr) throw rpcErr;
+      setManageMsg('Agendamento cancelado com sucesso!');
+      await handleLookupAppointments();
+    } catch (err: any) {
+      setManageMsg(err.message || 'Erro ao cancelar agendamento.');
+    } finally {
+      setManageLoading(false);
+    }
+  };
+
+  const handleReschedulePublicAppt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!data?.company || !rescheduleTarget || !rescheduleDate || !rescheduleTime) return;
+    setManageLoading(true);
+    setManageMsg('');
+    try {
+      const newStartIso = new Date(`${rescheduleDate}T${rescheduleTime}:00`).toISOString();
+      const { error: rpcErr } = await supabase.rpc('reschedule_public_appointment', {
+        p_company_id: data.company.id,
+        p_appointment_id: rescheduleTarget.id,
+        p_phone: managePhone,
+        p_new_start_at: newStartIso,
+      });
+      if (rpcErr) throw rpcErr;
+      setRescheduleTarget(null);
+      setRescheduleTime('');
+      setManageMsg('Agendamento reagendado com sucesso!');
+      await handleLookupAppointments();
+    } catch (err: any) {
+      setManageMsg(err.message || 'Erro ao reagendar.');
+    } finally {
+      setManageLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -176,6 +252,135 @@ export const PublicBookingPage: React.FC = () => {
           </div>
         </div>
 
+        <div className="flex border-b border-slate-200 bg-slate-50/70">
+          <button
+            type="button"
+            onClick={() => setPublicTab('book')}
+            className={`flex-1 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
+              publicTab === 'book'
+                ? 'bg-white text-violet-700 border-b-2 border-violet-600'
+                : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            Novo Agendamento
+          </button>
+          <button
+            type="button"
+            onClick={() => setPublicTab('manage')}
+            className={`flex-1 py-3 text-xs sm:text-sm font-bold transition cursor-pointer ${
+              publicTab === 'manage'
+                ? 'bg-white text-violet-700 border-b-2 border-violet-600'
+                : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            Meus Agendamentos (Reagendar / Cancelar)
+          </button>
+        </div>
+
+        {publicTab === 'manage' ? (
+          <div className="p-4 sm:p-8 space-y-5">
+            <form onSubmit={handleLookupAppointments} className="space-y-3">
+              <label className="block text-sm font-bold text-slate-900">
+                Digite seu WhatsApp para ver seus agendamentos
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="tel"
+                  required
+                  value={managePhone}
+                  onChange={(e) => setManagePhone(e.target.value)}
+                  placeholder="(11) 99999-9999"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={manageLoading}
+                  className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs sm:text-sm font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {manageLoading ? 'Buscando...' : 'Buscar'}
+                </button>
+              </div>
+            </form>
+
+            {manageMsg && (
+              <div className="p-3 rounded-xl bg-violet-50 border border-violet-200 text-violet-800 text-xs sm:text-sm">
+                {manageMsg}
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {myAppointments.map((appt) => (
+                <div key={appt.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
+                  <div>
+                    <div className="font-bold text-slate-900 text-sm">{appt.service_name}</div>
+                    <div className="text-xs text-slate-600 mt-0.5">
+                      {new Date(appt.start_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} • {appt.professional_name}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRescheduleTarget(appt);
+                        setRescheduleDate(new Date(appt.start_at).toISOString().split('T')[0]);
+                        setRescheduleTime(new Date(appt.start_at).toTimeString().slice(0, 5));
+                      }}
+                      className="flex-1 py-2 px-3 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Reagendar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCancelPublicAppt(appt.id)}
+                      className="flex-1 py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold cursor-pointer"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+
+                  {rescheduleTarget?.id === appt.id && (
+                    <form onSubmit={handleReschedulePublicAppt} className="pt-3 border-t border-slate-200 space-y-2.5">
+                      <div className="text-xs font-bold text-slate-700">Escolha a nova data e horário:</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="date"
+                          required
+                          min={new Date().toISOString().split('T')[0]}
+                          value={rescheduleDate}
+                          onChange={(e) => setRescheduleDate(e.target.value)}
+                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                        />
+                        <input
+                          type="time"
+                          required
+                          value={rescheduleTime}
+                          onChange={(e) => setRescheduleTime(e.target.value)}
+                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="submit"
+                          disabled={manageLoading}
+                          className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Confirmar Novo Horário
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRescheduleTarget(null)}
+                          className="py-2 px-3 rounded-xl bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                        >
+                          Fechar
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleConfirm} className="p-4 sm:p-8 space-y-6">
           {error && (
             <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>
@@ -309,6 +514,7 @@ export const PublicBookingPage: React.FC = () => {
             {submitting ? 'Confirmando...' : 'Confirmar Agendamento'}
           </button>
         </form>
+        )}
       </div>
     </div>
   );
