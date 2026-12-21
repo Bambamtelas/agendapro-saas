@@ -45,9 +45,9 @@ serve(async (req) => {
           const customerMsg = `✅ *Agendamento Confirmado!*\n\nOlá *${notif.customer_name}*, seu horário foi reservado:\n✂️ Serviço: ${notif.service_name}\n👩‍💼 Profissional: ${notif.professional_name}\n🗓️ Data: ${notif.date} às ${notif.time}`;
           await supabaseAdmin.from('whatsapp_message_queue').insert({
             company_id: notif.company_id,
-            whatsapp_session_id: sess.id,
             recipient_phone: cleanCustomerPhone,
-            message_text: customerMsg,
+            message_body: customerMsg,
+            message_type: 'confirmation',
             status: 'pending',
             scheduled_for: new Date().toISOString(),
             attempts: 0,
@@ -61,9 +61,9 @@ serve(async (req) => {
             const msg = `📅 *Novo Agendamento Confirmado!*\n\n👤 Cliente: ${notif.customer_name} (${notif.customer_phone})\n✂️ Serviço: ${notif.service_name}\n👩‍💼 Profissional: ${notif.professional_name}\n🗓️ Data: ${notif.date} às ${notif.time}`;
             await supabaseAdmin.from('whatsapp_message_queue').insert({
               company_id: notif.company_id,
-              whatsapp_session_id: sess.id,
               recipient_phone: cleanPhone,
-              message_text: msg,
+              message_body: msg,
+              message_type: 'owner_notification',
               status: 'pending',
               scheduled_for: new Date().toISOString(),
               attempts: 0,
