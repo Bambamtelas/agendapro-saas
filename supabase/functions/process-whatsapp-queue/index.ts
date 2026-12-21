@@ -74,6 +74,59 @@ serve(async (req) => {
       }
     }
 
+    if (body?.action_notification?.company_id) {
+      const act = body.action_notification;
+      const { data: comp } = await supabaseAdmin
+        .from('companies')
+        .select('phone')
+        .eq('id', act.company_id)
+        .single();
+
+      const formatBrPhone = (raw: string) => {
+        const digits = String(raw || '').replace(/\D/g, '');
+        if (digits.length === 10 || digits.length === 11) return `55${digits}`;
+        return digits;
+      };
+
+      const isCancel = act.type === 'cancelled';
+      const customerMsg = isCancel
+        ? `❌ *Agendamento Cancelado*\n\nSeu horário de *${act.service_name}* com *${act.professional_name}* (${act.date} às ${act.time}) foi cancelado.`
+        : `🔄 *Agendamento Reagendado!*\n\nSeu horário de *${act.service_name}* com *${act.professional_name}* foi alterado para *${act.date} às ${act.time}*.`;
+      const ownerMsg = isCancel
+        ? `❌ *Agendamento Cancelado pelo Cliente*\n\n📱 Cliente: ${act.customer_phone}\n✂️ Serviço: ${act.service_name}\n👩‍💼 Profissional: ${act.professional_name}\n🗓️ Horário: ${act.date} às ${act.time}`
+        : `🔄 *Agendamento Reagendado pelo Cliente*\n\n📱 Cliente: ${act.customer_phone}\n✂️ Serviço: ${act.service_name}\n👩‍💼 Profissional: ${act.professional_name}\n🗓️ Novo horário: ${act.date} às ${act.time}`;
+
+      const cleanCustomerPhone = formatBrPhone(act.customer_phone);
+      if (cleanCustomerPhone.length >= 12) {
+        await supabaseAdmin.from('whatsapp_message_queue').insert({
+          company_id: act.company_id,
+          recipient_phone: cleanCustomerPhone,
+          message_body: customerMsg,
+          message_type: 'confirmation',
+          status: 'pending',
+          scheduled_for: new Date().toISOString(),
+          attempts: 0,
+          max_attempts: 3,
+        });
+      }
+
+      if (comp?.phone) {
+        const cleanOwnerPhone = formatBrPhone(comp.phone);
+        if (cleanOwnerPhone.length >= 12) {
+          await supabaseAdmin.from('whatsapp_message_queue').insert({
+            company_id: act.company_id,
+            recipient_phone: cleanOwnerPhone,
+            message_body: ownerMsg,
+            message_type: 'owner_notification',
+            status: 'pending',
+            scheduled_for: new Date().toISOString(),
+            attempts: 0,
+            max_attempts: 3,
+          });
+        }
+      }
+    }
+
     const { data: waConfig } = await supabaseAdmin
       .from('whatsapp_integrations')
       .select('*')

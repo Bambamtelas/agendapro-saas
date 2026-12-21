@@ -142,17 +142,31 @@ export const PublicBookingPage: React.FC = () => {
     }
   };
 
-  const handleCancelPublicAppt = async (apptId: string) => {
+  const handleCancelPublicAppt = async (appt: any) => {
     if (!data?.company || !confirm('Deseja realmente cancelar este agendamento?')) return;
     setManageLoading(true);
     setManageMsg('');
     try {
       const { error: rpcErr } = await supabase.rpc('cancel_public_appointment', {
         p_company_id: data.company.id,
-        p_appointment_id: apptId,
+        p_appointment_id: appt.id,
         p_phone: managePhone,
       });
       if (rpcErr) throw rpcErr;
+      const dt = new Date(appt.start_at);
+      await supabase.functions.invoke('process-whatsapp-queue', {
+        body: {
+          action_notification: {
+            type: 'cancelled',
+            company_id: data.company.id,
+            customer_phone: managePhone,
+            service_name: appt.service_name,
+            professional_name: appt.professional_name,
+            date: dt.toLocaleDateString('pt-BR'),
+            time: dt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+          },
+        },
+      }).catch(() => {});
       setManageMsg('Agendamento cancelado com sucesso!');
       await handleLookupAppointments();
     } catch (err: any) {
@@ -176,6 +190,19 @@ export const PublicBookingPage: React.FC = () => {
         p_new_start_at: newStartIso,
       });
       if (rpcErr) throw rpcErr;
+      await supabase.functions.invoke('process-whatsapp-queue', {
+        body: {
+          action_notification: {
+            type: 'rescheduled',
+            company_id: data.company.id,
+            customer_phone: managePhone,
+            service_name: rescheduleTarget.service_name,
+            professional_name: rescheduleTarget.professional_name,
+            date: rescheduleDate,
+            time: rescheduleTime,
+          },
+        },
+      }).catch(() => {});
       setRescheduleTarget(null);
       setRescheduleTime('');
       setManageMsg('Agendamento reagendado com sucesso!');
@@ -337,7 +364,7 @@ export const PublicBookingPage: React.FC = () => {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleCancelPublicAppt(appt.id)}
+                      onClick={() => handleCancelPublicAppt(appt)}
                       className="flex-1 py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold cursor-pointer"
                     >
                       Cancelar
