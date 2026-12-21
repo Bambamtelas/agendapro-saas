@@ -34,8 +34,14 @@ serve(async (req) => {
         .single();
 
       if (sess?.id) {
-        const cleanCustomerPhone = String(notif.customer_phone || '').replace(/\D/g, '');
-        if (cleanCustomerPhone.length >= 10) {
+        const formatBrPhone = (raw: string) => {
+          const digits = String(raw || '').replace(/\D/g, '');
+          if (digits.length === 10 || digits.length === 11) return `55${digits}`;
+          return digits;
+        };
+
+        const cleanCustomerPhone = formatBrPhone(notif.customer_phone);
+        if (cleanCustomerPhone.length >= 12) {
           const customerMsg = `✅ *Agendamento Confirmado!*\n\nOlá *${notif.customer_name}*, seu horário foi reservado:\n✂️ Serviço: ${notif.service_name}\n👩‍💼 Profissional: ${notif.professional_name}\n🗓️ Data: ${notif.date} às ${notif.time}`;
           await supabaseAdmin.from('whatsapp_message_queue').insert({
             company_id: notif.company_id,
@@ -50,8 +56,8 @@ serve(async (req) => {
         }
 
         if (comp?.phone) {
-          const cleanPhone = String(comp.phone).replace(/\D/g, '');
-          if (cleanPhone.length >= 10) {
+          const cleanPhone = formatBrPhone(comp.phone);
+          if (cleanPhone.length >= 12) {
             const msg = `📅 *Novo Agendamento Confirmado!*\n\n👤 Cliente: ${notif.customer_name} (${notif.customer_phone})\n✂️ Serviço: ${notif.service_name}\n👩‍💼 Profissional: ${notif.professional_name}\n🗓️ Data: ${notif.date} às ${notif.time}`;
             await supabaseAdmin.from('whatsapp_message_queue').insert({
               company_id: notif.company_id,
