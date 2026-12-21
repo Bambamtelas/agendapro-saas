@@ -27,6 +27,22 @@ export const EstablishmentDashboard: React.FC = () => {
   const [isStandalone, setIsStandalone] = useState(false);
   const [resetSuccessId, setResetSuccessId] = useState<string | null>(null);
 
+  const formatStatusBadge = (status: string) => {
+    const map: Record<string, { label: string; cls: string }> = {
+      confirmed: { label: 'Confirmado', cls: 'bg-emerald-100 text-emerald-700' },
+      cancelled: { label: 'Cancelado', cls: 'bg-red-100 text-red-700' },
+      completed: { label: 'Concluído', cls: 'bg-sky-100 text-sky-700' },
+      pending: { label: 'Pendente', cls: 'bg-amber-100 text-amber-700' },
+      rescheduled: { label: 'Reagendado', cls: 'bg-violet-100 text-violet-700' },
+    };
+    const item = map[status] || { label: status, cls: 'bg-slate-100 text-slate-700' };
+    return (
+      <span className={`px-2.5 py-1 rounded-full text-xs font-semibold shrink-0 ${item.cls}`}>
+        {item.label}
+      </span>
+    );
+  };
+
   const handleResetConversation = async (customer: Customer) => {
     if (!company) return;
     const cleanPhone = String(customer.phone || '').replace(/\D/g, '');
@@ -503,9 +519,7 @@ export const EstablishmentDashboard: React.FC = () => {
                           {new Date(a.start_at).toLocaleString('pt-BR')} • Profissional: {a.professionals?.name}
                         </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 shrink-0">
-                        {a.status}
-                      </span>
+                      {formatStatusBadge(a.status)}
                     </div>
                   ))}
                   {appointments.length === 0 && <p className="text-sm text-slate-500">Nenhum agendamento ainda.</p>}
@@ -545,7 +559,7 @@ export const EstablishmentDashboard: React.FC = () => {
                         <td className="px-4 py-3 font-medium">{a.customers?.name}</td>
                         <td className="px-4 py-3">{a.services?.name}</td>
                         <td className="px-4 py-3">{a.professionals?.name}</td>
-                        <td className="px-4 py-3">{a.status}</td>
+                        <td className="px-4 py-3">{formatStatusBadge(a.status)}</td>
                         <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                           <button onClick={() => sendAppointmentWhatsApp(a, 'confirmation')} className="text-xs text-violet-600 font-semibold hover:underline cursor-pointer">Reenviar Confirmação</button>
                           <button onClick={() => sendAppointmentWhatsApp(a, 'reminder')} className="text-xs text-amber-600 font-semibold hover:underline cursor-pointer">Enviar Lembrete</button>
